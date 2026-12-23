@@ -18,7 +18,7 @@ main { max-width: 30rem; grid-template-columns: minmax(0, 1fr); margin: 0 auto; 
 h1, h2, p, ul, dl, dd { margin: 0; padding: 0; }
 h1 { font: 700 2.75rem/1 var(--titulos); }
 h2 { font: 700 1.375rem/1.2 var(--titulos); }
-section, form, header { display: grid; grid-template-columns: minmax(0, 1fr); gap: .875rem; }
+section, form, header, .estimacion { display: grid; grid-template-columns: minmax(0, 1fr); gap: .875rem; }
 section + section { margin-top: .75rem; }
 small, .nota { color: var(--gris); font-size: .9375rem; }
 .num { font-variant-numeric: tabular-nums; font-weight: 600; }
@@ -40,7 +40,7 @@ button.enlace { width: auto; padding: .75rem 0; text-decoration: underline; text
 .entrada { display: flex; min-width: 0; align-items: center; background: var(--panel); border: 2px solid var(--gris); border-radius: .5rem; padding-right: .75rem; color: var(--gris); }
 .entrada input { flex: 1; width: 0; min-width: 0; border: 0; background: none; outline-offset: 4px; }
 input, select { font: 600 1.125rem/1.2 system-ui, sans-serif; color: var(--tinta); min-height: 3rem; padding: .5rem .75rem; }
-select { width: 100%; background: var(--panel); border: 2px solid var(--gris); border-radius: .5rem; }
+select, input[type=date] { width: 100%; background: var(--panel); border: 2px solid var(--gris); border-radius: .5rem; }
 fieldset { border: 0; padding: 0; margin: 0; }
 .casilla { display: flex; align-items: center; gap: .75rem; min-height: 3rem; }
 .casilla input { width: 1.5rem; height: 1.5rem; min-height: 0; accent-color: var(--goma); }
@@ -86,6 +86,9 @@ svg text { fill: var(--gris); font: 12px system-ui, sans-serif; }
 .guia { stroke: var(--gris); }
 .meta-linea { stroke: var(--gris); stroke-width: 2; stroke-dasharray: 5 4; }
 .linea { fill: none; stroke: var(--goma); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.estimada { fill: none; stroke: var(--goma); stroke-width: 2; stroke-dasharray: 2 5; stroke-linecap: round; }
+.abanico { fill: var(--goma); opacity: .15; }
+.resultado strong { font: 700 2.25rem/1.1 var(--titulos); }
 .punto { fill: var(--goma); stroke: var(--cielo); stroke-width: 2; }
 summary { min-height: 3rem; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 summary::before { content: "+"; width: 1.5rem; font-size: 1.25rem; color: var(--goma); }

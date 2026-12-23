@@ -4,6 +4,7 @@ import { calcularIMC, rangoSaludable, clasificar, sugerirPeso, planPeso, leerNum
 import { EJERCICIOS, FAMILIAS, OBJETIVOS, NIVELES, REQUIERE_BARRA, nivelesIniciales, armarDia, siguienteDia } from './rutina.js';
 import { proponerCambio } from './progresion.js';
 import { META_SEMANAL, fechaLocal, estaSemana, rachaSemanal, mejoresMarcas } from './estadisticas.js';
+import { aporteEjercicio, proyectar, sumarDias, MIN_PESADAS, MIN_DIAS, MAX_SEMANAS } from './proyeccion.js';
 import { avanceObjetivo } from './objetivos.js';
 import { validarCopia } from './copia.js';
 import { GUIAS } from './guias.js';
@@ -16,6 +17,7 @@ let tic = null;          // intervalo de la pantalla actual
 let cronometro = null;   // hora de inicio del ejercicio por tiempo
 let bloqueo = null;      // mantiene la pantalla encendida
 let audio = null;
+let fechaEstimada = null; // fecha elegida en Progreso
 let guiaAbierta = null;  // ejercicio con la explicación desplegada
 
 // ---------- Estado ----------
@@ -304,6 +306,13 @@ function botonMusica() {
   return b;
 }
 
+function videoDe(id, src) {
+  const video = h('video', { src, playsinline: true, loop: true, controls: true, preload: 'auto', 'aria-label': `Video: ${EJERCICIOS[id].nombre}` });
+  video.muted = true;
+  video.addEventListener('error', () => video.replaceWith(h('p', { class: 'error' }, 'No se pudo abrir el video. Conectate a internet y probá de nuevo.')));
+  return video;
+}
+
 /** Botón que despliega el video y los pasos de un ejercicio. */
 function verComoSeHace(id) {
   const g = GUIAS[id];
@@ -316,14 +325,11 @@ function verComoSeHace(id) {
     boton.setAttribute('aria-expanded', abierta);
     caja.hidden = !abierta;
     if (!abierta) return caja.replaceChildren();
-    const video = h('video', { src: g.video, playsinline: true, loop: true, controls: true, preload: 'auto', 'aria-label': `Video: ${EJERCICIOS[id].nombre}` });
-    video.muted = true;
-    video.addEventListener('error', () => video.replaceWith(h('p', { class: 'error' }, 'No se pudo abrir el video. Conectate a internet y probá de nuevo.')));
-    caja.replaceChildren(video, h('small', {}, 'Video generado con IA.'),
+    caja.replaceChildren(...(g.video ? [videoDe(id, g.video), h('small', {}, g.tipo ?? 'Video generado con IA.')] : []),
       h('ol', {}, g.pasos.map(p => h('li', {}, p))),
       h('h2', {}, 'Evitá'), h('ul', {}, g.errores.map(p => h('li', {}, p))),
       h('p', {}, g.ayuda));
-    video.play().catch(() => {});
+    caja.querySelector('video')?.play().catch(() => {});
   }
   pintar();
   return [boton, caja];
@@ -447,12 +453,13 @@ async function terminar(sesion) {
 }
 
 // ---------- Progreso ----------
-function grafico(pesos, meta) {
+function grafico(pesos, meta, est) {
   const [W, H, izq, der, sup, inf] = [340, 190, 36, 14, 16, 24];
   const t = pesos.map(p => Date.parse(p.fecha + 'T12:00:00'));
-  const valores = [...pesos.map(p => p.peso), ...(meta ? [meta] : [])];
+  const valores = [...pesos.map(p => p.peso), ...(meta ? [meta] : []), ...(est ? [est.peso, est.min ?? est.peso, est.max ?? est.peso] : [])];
+  const fin = est ? Date.parse(est.fecha + 'T12:00:00') : t.at(-1);
   const lo = Math.floor(Math.min(...valores) - 1), hi = Math.ceil(Math.max(...valores) + 1);
-  const x = ms => izq + (W - izq - der) * (t.at(-1) === t[0] ? 0.5 : (ms - t[0]) / (t.at(-1) - t[0]));
+  const x = ms => izq + (W - izq - der) * (fin === t[0] ? 0.5 : (ms - t[0]) / (fin - t[0]));
   const y = v => sup + (H - sup - inf) * (hi - v) / (hi - lo);
   const lectura = h('p', { class: 'num', 'aria-live': 'polite' });
   const punto = h('circle', { r: 5, class: 'punto' });
@@ -462,14 +469,16 @@ function grafico(pesos, meta) {
     guia.setAttribute('x1', x(t[i])); guia.setAttribute('x2', x(t[i]));
     lectura.textContent = `${fmtFecha(pesos[i].fecha)}: ${fmt(pesos[i].peso)} kg`;
   };
-  const svg = h('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Peso de ${fmt(pesos[0].peso)} a ${fmt(pesos.at(-1).peso)} kg${meta ? `, meta ${fmt(meta)} kg` : ''}` },
+  const svg = h('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Peso de ${fmt(pesos[0].peso)} a ${fmt(pesos.at(-1).peso)} kg${meta ? `, meta ${fmt(meta)} kg` : ''}${est ? `, estimado ${fmt(est.peso)} kg para el ${fmtFecha(est.fecha)}` : ''}` },
     [lo, Math.round((lo + hi) / 2), hi].map(v => [h('line', { x1: izq, x2: W - der, y1: y(v), y2: y(v), class: 'grilla' }), h('text', { x: izq - 6, y: y(v) + 4, 'text-anchor': 'end' }, String(v))]),
     meta && [h('line', { x1: izq, x2: W - der, y1: y(meta), y2: y(meta), class: 'meta-linea' }), h('text', { x: izq + 4, y: y(meta) - 5 }, `Meta ${fmt(meta)}`)],
+    est?.min != null && h('path', { class: 'abanico', d: `M${x(t.at(-1))} ${y(pesos.at(-1).peso)}L${x(fin)} ${y(est.max)}V${y(est.min)}Z` }),
+    est && h('path', { class: 'estimada', d: `M${x(t.at(-1))} ${y(pesos.at(-1).peso)}L${x(fin)} ${y(est.peso)}` }),
     guia,
     h('path', { d: pesos.map((p, i) => `${i ? 'L' : 'M'}${x(t[i]).toFixed(1)} ${y(p.peso).toFixed(1)}`).join(''), class: 'linea' }),
     punto,
     h('text', { x: izq, y: H - 6 }, fmtFecha(pesos[0].fecha)),
-    pesos.length > 1 && h('text', { x: W - der, y: H - 6, 'text-anchor': 'end' }, fmtFecha(pesos.at(-1).fecha)));
+    fin > t[0] && h('text', { x: W - der, y: H - 6, 'text-anchor': 'end' }, fmtFecha(est?.fecha ?? pesos.at(-1).fecha)));
   const mover = ev => {
     const caja = svg.getBoundingClientRect();
     const px = (ev.clientX - caja.left) * W / caja.width;
@@ -478,6 +487,41 @@ function grafico(pesos, meta) {
   svg.addEventListener('pointermove', mover); svg.addEventListener('pointerdown', mover);
   elegir(pesos.length - 1);
   return [lectura, svg];
+}
+
+/** Gráfico y estimación a la fecha elegida. Se redibuja solo este bloque al cambiarla. */
+function bloqueEstimacion() {
+  const { perfil, pesos } = estado;
+  if (perfil.edad < 18) return h('div', { class: 'estimacion' }, grafico(pesos, perfil.meta?.meta));
+  const hoy = fechaLocal(), desde = sumarDias(hoy, 7), hasta = sumarDias(hoy, MAX_SEMANAS * 7);
+  if (!fechaEstimada || fechaEstimada < desde || fechaEstimada > hasta) fechaEstimada = sumarDias(hoy, 56);
+  const caja = h('div', { class: 'estimacion' });
+  const entrada = h('input', { type: 'date', name: 'fecha', min: desde, max: hasta, value: fechaEstimada, onchange: () => {
+    if (!entrada.value) return;
+    if (entrada.value < desde || entrada.value > hasta) { entrada.value = fechaEstimada; return aviso(`Elegí una fecha entre el ${fmtFecha(desde)} y el ${fmtFecha(hasta)}.`, true); }
+    fechaEstimada = entrada.value; pintar();
+  } });
+  const control = h('label', { class: 'campo' }, h('span', {}, 'Estimar mi peso para el'), entrada);
+  function pintar() {
+    const e = proyectar({ pesos, meta: perfil.meta, secundario: perfil.secundario, fecha: fechaEstimada });
+    const a = aporteEjercicio(estado.sesiones, pesoActual());
+    const semanas = (Date.parse(fechaEstimada) - Date.parse(hoy)) / (7 * 86400000);
+    const real = e.tipo === 'real';
+    const ritmo = Math.abs(e.porSemana) < 0.05 ? 'Tu peso viene estable.' : `Venís ${e.porSemana < 0 ? 'bajando' : 'subiendo'} ${fmt(Math.abs(e.porSemana))} kg por semana.`;
+    const kg = a && a.kgSemana * semanas;
+    caja.replaceChildren(...grafico(pesos, perfil.meta?.meta, e), control,
+      h('p', { class: 'resultado' }, h('strong', {}, `${fmt(e.peso)} kg`), real ? ` entre ${fmt(e.min)} y ${fmt(e.max)}` : ' estimación orientativa'),
+      h('p', {}, real ? `${ritmo} La cuenta sale de tus pesadas, así que ya incluye la comida y los ejercicios.`
+        : `${e.llego ? 'Supone que mantenés tu peso.' : 'Supone que seguís el ritmo previsto en tu plan.'} Para calcularla con tu peso real hacen falta ${MIN_PESADAS} pesadas repartidas en ${MIN_DIAS / 7} semanas o más: pesate una vez por semana.`),
+      ...(e.llegada && e.llegada > hoy ? [h('p', {}, `A ese ritmo llegarías a tu meta de ${fmt(perfil.meta.meta)} kg cerca del ${fmtFecha(e.llegada)}.`)] : []),
+      ...(e.llego ? [h('p', {}, `Ya llegaste a tu meta de ${fmt(perfil.meta.meta)} kg. Ahora la idea es mantenerte.`)] : []),
+      ...(e.rapido ? [h('p', { class: 'error' }, 'Estás bajando más rápido de lo recomendable. Comé un poco más y, si sigue así, consultá con un médico.')] : []),
+      h('p', {}, !a ? 'Cuando termines entrenamientos, acá vas a ver cuánto aportan.'
+        : `Tus ejercicios suman unas ${fmt(Math.round(a.kcalSemana / 10) * 10, 0)} calorías por semana${perfil.principal === 'musculo' ? '.' : `. Si seguís así, hasta esa fecha equivalen a ${kg < 0.1 ? 'menos de 0,1' : `unos ${fmt(kg)}`} kg.`}`),
+      ...(a && real && perfil.principal !== 'musculo' ? [h('small', {}, 'Ese aporte ya está dentro de la estimación, no se suma aparte.')] : []));
+  }
+  pintar();
+  return caja;
 }
 
 function pantallaProgreso() {
@@ -504,7 +548,7 @@ function pantallaProgreso() {
 
   mostrar('progreso', h('h1', {}, 'Progreso'),
     h('p', {}, racha ? `Llevás ${plural(racha, 'semana seguida', 'semanas seguidas')} con ${META_SEMANAL} entrenamientos o más.` : `Con ${META_SEMANAL} entrenamientos en una semana empieza tu racha.`),
-    h('section', {}, h('h2', {}, 'Peso'), grafico(pesos, perfil.meta?.meta),
+    h('section', {}, h('h2', {}, 'Peso'), bloqueEstimacion(),
       h('p', { class: 'nota' }, `IMC actual: ${fmt(calcularIMC(pesoActual(), perfil.altura))}.`, cinturas.length > 0 && ` Cintura: ${fmt(cinturas.at(-1).cintura)} cm${cinturas.length > 1 ? ` (al empezar, ${fmt(cinturas[0].cintura)})` : ''}.`),
       form,
       h('details', {}, h('summary', {}, 'Ver todos los registros'),

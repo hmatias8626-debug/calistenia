@@ -25,6 +25,6 @@ test('el modo sin internet incluye todos los archivos', () => {
   const sw = readFileSync('sw.js', 'utf8');
   for (const f of readdirSync('js')) assert.ok(sw.includes(`'js/${f}'`), f);
   for (const f of readdirSync('medios')) assert.ok(sw.includes(`'medios/${f}'`), f);
-  for (const [id, g] of Object.entries(GUIAS)) { assert.ok(EJERCICIOS[id], id); assert.ok(existsSync(g.video), g.video); }
+  for (const [id, g] of Object.entries(GUIAS)) { assert.ok(EJERCICIOS[id], id); assert.ok(!g.video || existsSync(g.video), g.video); assert.ok(g.pasos.length && g.errores.length && g.ayuda, id); }
   for (const [, f] of sw.matchAll(/'((?:js|iconos|medios)\/[^']+)'/g)) assert.ok(existsSync(f), f);
 });
