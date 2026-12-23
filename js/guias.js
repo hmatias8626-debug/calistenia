@@ -70,4 +70,28 @@ export const GUIAS = {
     errores: ['Doblar los codos: no es una dominada.', 'Balancearte.', 'Hacerlo rápido.'],
     ayuda: 'Es un movimiento muy corto. Si no lo sentís en la espalda, probalo con los pies apoyados en un banco.',
   },
+  remo_toalla: {
+    video: 'medios/remo_toalla.mp4',
+    tipo: 'Animación 3D.',
+    pasos: [
+      'Pasá una toalla larga y resistente alrededor de una columna o un poste firme, a la altura del pecho. Antes de empezar, tirá fuerte para comprobar que aguanta.',
+      'Agarrá una punta con cada mano, apoyá bien los pies e inclinate hacia atrás con los brazos estirados y el cuerpo recto.',
+      'Llevá los codos hacia atrás, pegados al cuerpo, y juntá los omóplatos hasta acercar el pecho a las manos.',
+      'Volvé lento, en 2 o 3 segundos, hasta estirar los brazos.',
+    ],
+    errores: ['Usar un picaporte, una puerta o un mueble que se pueda mover.', 'Doblar la cintura o sacar la cola.', 'Subir los hombros hacia las orejas.'],
+    ayuda: 'Cuanto más parado estés, más fácil es. Para hacerlo más difícil, acercá los pies a la columna e inclinate más.',
+  },
+  pica: {
+    video: 'medios/pica.mp4',
+    tipo: 'Animación 3D.',
+    pasos: [
+      'Apoyá las manos en el piso, un poco más abiertas que los hombros, y subí la cadera hasta formar una V invertida.',
+      'Quedate en puntas de pie, con la espalda recta y la cabeza entre los brazos.',
+      'Doblá los codos y bajá la cabeza lento, hacia un punto apenas adelante de las manos. No la apoyes con fuerza.',
+      'Empujá el piso hasta estirar los brazos, con la cadera siempre alta.',
+    ],
+    errores: ['Bajar la cadera: se convierte en una flexión común.', 'Abrir los codos del todo hacia los costados.', 'Dejar caer la cabeza al piso.'],
+    ayuda: 'Si te cuesta, bajá solo hasta la mitad o apoyá las manos en un banco firme. Podés doblar un poco las rodillas si te tiran las piernas. Pará si te mareás o te duele el cuello.',
+  },
 };

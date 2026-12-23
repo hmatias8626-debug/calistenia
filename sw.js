@@ -1,9 +1,9 @@
 // Al publicar cambios, subir este número para que los teléfonos bajen la versión nueva.
-const CACHE = 'calistenia-v3';
+const CACHE = 'calistenia-v4';
 const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'manifest.webmanifest',
   'js/app.js', 'js/ui.js', 'js/db.js', 'js/peso.js', 'js/rutina.js', 'js/progresion.js', 'js/estadisticas.js', 'js/objetivos.js', 'js/copia.js', 'js/proyeccion.js', 'js/guias.js', 'js/musica.js',
   'medios/musica.m4a', 'medios/flexion_inclinada.mp4', 'medios/colgarse.mp4',
-  'medios/sentadilla_silla.mp4', 'medios/plancha_rodillas.mp4', 'medios/marcha.mp4', 'medios/escapulares.mp4',
+  'medios/sentadilla_silla.mp4', 'medios/plancha_rodillas.mp4', 'medios/marcha.mp4', 'medios/escapulares.mp4', 'medios/remo_toalla.mp4', 'medios/pica.mp4',
   'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png'];
 
 self.addEventListener('install', e => {
