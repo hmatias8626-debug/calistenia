@@ -6,6 +6,8 @@ import { proponerCambio } from './progresion.js';
 import { META_SEMANAL, fechaLocal, estaSemana, rachaSemanal, mejoresMarcas } from './estadisticas.js';
 import { avanceObjetivo } from './objetivos.js';
 import { validarCopia } from './copia.js';
+import { GUIAS } from './guias.js';
+import { sonarMusica, pararMusica, atenuar } from './musica.js';
 
 const raiz = document.getElementById('app');
 const nav = document.getElementById('nav');
@@ -14,6 +16,7 @@ let tic = null;          // intervalo de la pantalla actual
 let cronometro = null;   // hora de inicio del ejercicio por tiempo
 let bloqueo = null;      // mantiene la pantalla encendida
 let audio = null;
+let guiaAbierta = null;  // ejercicio con la explicación desplegada
 
 // ---------- Estado ----------
 async function cargar() {
@@ -40,8 +43,8 @@ function mostrar(pantalla, ...hijos) {
   nav.hidden = !['hoy', 'progreso', 'ajustes'].includes(pantalla);
   nav.querySelectorAll('button').forEach(b => b.dataset.ir === pantalla ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   raiz.className = pantalla;
-  raiz.replaceChildren(...hijos.flat().filter(Boolean));
-  if (pantalla !== 'entreno') soltarPantalla();
+  raiz.replaceChildren(...hijos.flat(2).filter(Boolean));
+  if (pantalla !== 'entreno') { soltarPantalla(); pararMusica(); }
   window.scrollTo(0, 0);
 }
 
@@ -236,7 +239,7 @@ function pantallaHoy() {
       h('p', {}, semana >= META_SEMANAL ? `Ya hiciste ${semana} entrenamientos esta semana. Si estás cansado, descansá.` : `Llevás ${semana} de ${META_SEMANAL} entrenamientos esta semana.`)),
     h('section', { class: 'rutina' },
       h('ul', {}, ejercicios.map(e => h('li', { class: enCurso && e.valores.length >= e.series ? 'lista' : null }, h('span', {}, EJERCICIOS[e.id].nombre), h('span', { class: 'num' }, objetivoSerie(e))))),
-      h('button', { class: 'principal', onclick: enCurso ? () => pantallaEntreno(enCurso) : () => empezar(dia, ejercicios) }, enCurso ? 'Continuar entrenamiento' : 'Empezar entrenamiento'),
+      h('button', { class: 'principal', onclick: enCurso ? () => { prepararAudio(); pantallaEntreno(enCurso); } : () => empezar(dia, ejercicios) }, enCurso ? 'Continuar entrenamiento' : 'Empezar entrenamiento'),
       enCurso && h('button', { class: 'suave', onclick: () => descartar(enCurso) }, 'Descartar entrenamiento')),
     !enCurso && propuestas(),
     medidor(perfil.principal, false),
@@ -268,15 +271,63 @@ function prepararAudio() {
 function sonar() {
   navigator.vibrate?.([200, 100, 200]);
   if (!audio) return;
+  atenuar(audio, 0.5);
   const o = audio.createOscillator(), g = audio.createGain();
-  o.frequency.value = 880; g.gain.value = 0.2;
+  o.frequency.value = 880; g.gain.value = 0.35;
   o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.35);
 }
 async function retenerPantalla() {
   try { if (!bloqueo || bloqueo.released) bloqueo = await navigator.wakeLock?.request('screen'); } catch { /* no disponible */ }
 }
 function soltarPantalla() { bloqueo?.release?.().catch(() => {}); bloqueo = null; }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && raiz.className === 'entreno') retenerPantalla(); });
+document.addEventListener('visibilitychange', () => {
+  if (raiz.className !== 'entreno') return;
+  if (document.hidden) pararMusica(); else { retenerPantalla(); ponerMusica(); }
+});
+
+const musicaActiva = () => estado.ajustes.musica !== false;
+function ponerMusica() {
+  if (!musicaActiva() || !audio) return;
+  audio.resume();
+  sonarMusica(audio).catch(e => { console.error(e); aviso('No se pudo cargar la música.', true); });
+}
+function botonMusica() {
+  const texto = () => musicaActiva() ? 'Apagar música' : 'Poner música';
+  const b = h('button', { class: 'enlace', onclick: async () => {
+    prepararAudio();
+    const ajustes = { ...estado.ajustes, musica: !musicaActiva() };
+    if (!await guardar(db.guardarDatos({ ajustes }))) return;
+    estado.ajustes = ajustes;
+    b.textContent = texto();
+    if (musicaActiva()) ponerMusica(); else pararMusica();
+  } }, texto());
+  return b;
+}
+
+/** Botón que despliega el video y los pasos de un ejercicio. */
+function verComoSeHace(id) {
+  const g = GUIAS[id];
+  if (!g) return null;
+  const caja = h('section', { class: 'guia-ejercicio' });
+  const boton = h('button', { class: 'suave', onclick: () => { guiaAbierta = guiaAbierta === id ? null : id; pintar(); } });
+  function pintar() {
+    const abierta = guiaAbierta === id;
+    boton.textContent = abierta ? 'Cerrar explicación' : 'Ver cómo se hace';
+    boton.setAttribute('aria-expanded', abierta);
+    caja.hidden = !abierta;
+    if (!abierta) return caja.replaceChildren();
+    const video = h('video', { src: g.video, playsinline: true, loop: true, controls: true, preload: 'auto', 'aria-label': `Video: ${EJERCICIOS[id].nombre}` });
+    video.muted = true;
+    video.addEventListener('error', () => video.replaceWith(h('p', { class: 'error' }, 'No se pudo abrir el video. Conectate a internet y probá de nuevo.')));
+    caja.replaceChildren(video, h('small', {}, 'Video generado con IA.'),
+      h('ol', {}, g.pasos.map(p => h('li', {}, p))),
+      h('h2', {}, 'Evitá'), h('ul', {}, g.errores.map(p => h('li', {}, p))),
+      h('p', {}, g.ayuda));
+    video.play().catch(() => {});
+  }
+  pintar();
+  return [boton, caja];
+}
 
 function valorInicial(sesion, e) {
   if (e.valores.length) return e.valores.at(-1);
@@ -358,10 +409,12 @@ function pantallaEntreno(sesion) {
   mostrar('entreno',
     h('header', {},
       h('button', { class: 'enlace', onclick: () => { cronometro = null; pantallaHoy(); } }, 'Salir'),
+      botonMusica(),
       h('span', {}, `Ejercicio ${sesion.indice + 1} de ${sesion.ejercicios.length}`)),
     h('h1', {}, info.nombre),
     h('p', {}, info.desc),
     h('p', { class: 'num' }, `${objetivoSerie(e)}${e.tipo === 'tiempo' ? '' : ' repeticiones'}${info.porLado ? ' de cada lado' : ''}`),
+    verComoSeHace(e.id),
     dibujoBarra(e),
     zona,
     e.valores.length > 0 && h('button', { class: 'enlace', onclick: () => cambiar(() => { e.valores.pop(); sesion.descansoHasta = null; }) }, 'Borrar la última serie'),
@@ -371,6 +424,7 @@ function pantallaEntreno(sesion) {
         : h('button', { class: completo && !descansando ? 'principal' : 'suave', onclick: () => irA(sesion.indice + 1) }, 'Siguiente ejercicio')),
     h('p', { class: 'nota' }, 'Si algo te duele, frená.'));
   retenerPantalla();
+  ponerMusica();
 }
 
 async function terminar(sesion) {

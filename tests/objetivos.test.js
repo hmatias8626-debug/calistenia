@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avanceObjetivo } from '../js/objetivos.js';
-import { nivelesIniciales, OBJETIVOS } from '../js/rutina.js';
+import { nivelesIniciales, OBJETIVOS, EJERCICIOS } from '../js/rutina.js';
+import { GUIAS } from '../js/guias.js';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 
 const datos = (o = {}) => ({ perfil: { barra: true, meta: { inicial: 82, meta: 76, direccion: 'bajar' } }, niveles: nivelesIniciales('principiante'), pesoActual: 79, sesiones: [], ...o });
@@ -23,5 +24,7 @@ test('siempre entre 0 y 1, incluso sin meta de peso', () => {
 test('el modo sin internet incluye todos los archivos', () => {
   const sw = readFileSync('sw.js', 'utf8');
   for (const f of readdirSync('js')) assert.ok(sw.includes(`'js/${f}'`), f);
-  for (const [, f] of sw.matchAll(/'((?:js|iconos)\/[^']+)'/g)) assert.ok(existsSync(f), f);
+  for (const f of readdirSync('medios')) assert.ok(sw.includes(`'medios/${f}'`), f);
+  for (const [id, g] of Object.entries(GUIAS)) { assert.ok(EJERCICIOS[id], id); assert.ok(existsSync(g.video), g.video); }
+  for (const [, f] of sw.matchAll(/'((?:js|iconos|medios)\/[^']+)'/g)) assert.ok(existsSync(f), f);
 });

@@ -75,6 +75,10 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .descanso { text-align: center; }
 .cuenta { font: 700 5.5rem/1 var(--titulos); font-variant-numeric: tabular-nums; }
 
+/* Explicación de cada ejercicio */
+.guia-ejercicio video { width: 100%; aspect-ratio: 640 / 366; border-radius: .5rem; background: var(--goma-suave); display: block; }
+.guia-ejercicio ol, .guia-ejercicio ul { padding-left: 1.5rem; display: grid; gap: .5rem; }
+
 /* Gráfico de peso */
 svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
 svg text { fill: var(--gris); font: 12px system-ui, sans-serif; }
