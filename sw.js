@@ -1,5 +1,5 @@
-// Al publicar cambios, subir este número para que los teléfonos bajen la versión nueva.
-const CACHE = 'calistenia-v4';
+// Al publicar cambios, subir este número (y VERSION en js/app.js) para que los teléfonos bajen la versión nueva.
+const CACHE = 'calistenia-v5';
 const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'manifest.webmanifest',
   'js/app.js', 'js/ui.js', 'js/db.js', 'js/peso.js', 'js/rutina.js', 'js/progresion.js', 'js/estadisticas.js', 'js/objetivos.js', 'js/copia.js', 'js/proyeccion.js', 'js/guias.js', 'js/musica.js',
   'medios/musica.m4a', 'medios/flexion_inclinada.mp4', 'medios/colgarse.mp4',

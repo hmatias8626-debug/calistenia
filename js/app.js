@@ -10,6 +10,7 @@ import { validarCopia } from './copia.js';
 import { GUIAS } from './guias.js';
 import { sonarMusica, pararMusica, atenuar } from './musica.js';
 
+const VERSION = 5; // el mismo número que CACHE en sw.js
 const raiz = document.getElementById('app');
 const nav = document.getElementById('nav');
 const estado = { perfil: null, niveles: null, ajustes: null, pesos: [], sesiones: [] };
@@ -18,6 +19,7 @@ let cronometro = null;   // hora de inicio del ejercicio por tiempo
 let bloqueo = null;      // mantiene la pantalla encendida
 let audio = null;
 let fechaEstimada = null; // fecha elegida en Progreso
+let versionNueva = false; // ya se bajó otra versión: falta recargar
 let guiaAbierta = null;  // ejercicio con la explicación desplegada
 
 // ---------- Estado ----------
@@ -226,6 +228,7 @@ function propuestas() {
 }
 
 function pantallaHoy() {
+  if (versionNueva) return location.reload();
   const { perfil } = estado;
   const enCurso = abierta();
   const dia = enCurso?.dia ?? siguienteDia(terminadas().at(-1)?.dia);
@@ -615,7 +618,8 @@ function pantallaAjustes() {
     h('section', {}, h('h2', {}, 'Copia de seguridad'),
       h('p', {}, 'Tus datos están solo en este teléfono. Guardá una copia en Drive o en tu correo para no perderlos.'),
       h('p', { class: 'nota' }, ajustes.ultimaCopia ? `Última copia: ${fmtFecha(ajustes.ultimaCopia)}.` : 'Todavía no guardaste ninguna copia.'),
-      h('button', { class: 'secundario', onclick: hacerCopia }, 'Guardar copia'), botonRestaurar()));
+      h('button', { class: 'secundario', onclick: hacerCopia }, 'Guardar copia'), botonRestaurar()),
+    h('p', { class: 'nota' }, `Versión ${VERSION} de la app. Se actualiza sola cuando hay internet.`));
 }
 
 // ---------- Inicio ----------
@@ -631,4 +635,20 @@ try {
   mostrar('fallo', h('h1', {}, 'No se pudo abrir la base de datos'),
     h('p', {}, 'Si estás en modo incógnito, abrí la app en una ventana normal. Si no, cerrala y volvé a abrirla.'));
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.error('Sin modo offline:', e));
+if ('serviceWorker' in navigator) {
+  const sw = navigator.serviceWorker;
+  // La primera instalación también avisa, pero ahí no hay nada que recargar.
+  let habiaVersion = Boolean(sw.controller);
+  sw.addEventListener('controllerchange', () => {
+    if (!habiaVersion) { habiaVersion = true; return; }
+    versionNueva = true;
+    // En otra pantalla se espera a volver a Hoy, para no cortar un entrenamiento.
+    if (raiz.className === 'hoy' && !document.querySelector('dialog[open]')) location.reload();
+  });
+  sw.register('sw.js').then(reg => {
+    // El celular suele traer la app de segundo plano sin volver a cargarla.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {}); // sin internet: se busca la próxima vez
+    });
+  }).catch(e => console.error('Sin modo offline:', e));
+}

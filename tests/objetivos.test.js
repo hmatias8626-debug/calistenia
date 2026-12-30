@@ -21,6 +21,10 @@ test('siempre entre 0 y 1, incluso sin meta de peso', () => {
     assert.ok(a.texto); assert.ok(a.fraccion === null || (a.fraccion >= 0 && a.fraccion <= 1), o);
   }
 });
+test('la versión que muestra Ajustes es la publicada', () => {
+  const n = (f, re) => readFileSync(f, 'utf8').match(re)[1];
+  assert.equal(n('js/app.js', /const VERSION = (\d+)/), n('sw.js', /calistenia-v(\d+)/));
+});
 test('el modo sin internet incluye todos los archivos', () => {
   const sw = readFileSync('sw.js', 'utf8');
   for (const f of readdirSync('js')) assert.ok(sw.includes(`'js/${f}'`), f);
